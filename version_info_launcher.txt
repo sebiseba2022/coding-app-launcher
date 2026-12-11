@@ -17,15 +17,15 @@ VSVersionInfo(
         StringTable(
           u'040904B0',
           [
-            StringStruct(u'CompanyName', u'Sebastian Chitu (sebiseba2022)'),
+            StringStruct(u'CompanyName', u'Chitu Florian Sebastian (sebiseba2022)'),
             StringStruct(u'FileDescription', u'Coding App Launcher - Fast Dev Environment Launcher'),
             StringStruct(u'FileVersion', u'1.1.0.0'),
             StringStruct(u'InternalName', u'CodingLauncher'),
-            StringStruct(u'LegalCopyright', u'Copyright (c) 2026 Sebastian Chitu (sebiseba2022). All Rights Reserved.'),
+            StringStruct(u'LegalCopyright', u'Copyright (c) 2026 Chitu Florian Sebastian (sebiseba2022). All Rights Reserved.'),
             StringStruct(u'OriginalFilename', u'CodingLauncher.exe'),
             StringStruct(u'ProductName', u'Coding App Launcher'),
             StringStruct(u'ProductVersion', u'1.1.0.0'),
-            StringStruct(u'Comments', u'Coding App Launcher by Sebastian Chitu (https://github.com/sebiseba2022/coding-app-launcher)')
+            StringStruct(u'Comments', u'Coding App Launcher by Chitu Florian Sebastian (https://github.com/sebiseba2022/coding-app-launcher)')
           ]
         )
       ]

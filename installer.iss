@@ -1,9 +1,9 @@
 ; Coding App Launcher - Inno Setup Installer Wizard Script
-; Author: Sebastian Chitu (sebiseba2022)
+; Author: Chitu Florian Sebastian (sebiseba2022)
 
 #define MyAppName "Coding App Launcher"
 #define MyAppVersion "1.1.0"
-#define MyAppPublisher "Sebastian Chitu (sebiseba2022)"
+#define MyAppPublisher "Chitu Florian Sebastian (sebiseba2022)"
 #define MyAppURL "https://github.com/sebiseba2022/coding-app-launcher"
 #define MyBuilderExe "CodingLauncherBuilder.exe"
 #define MyLauncherExe "CodingLauncher.exe"
