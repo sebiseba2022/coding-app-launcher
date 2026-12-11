@@ -21,11 +21,11 @@ VSVersionInfo(
             StringStruct(u'FileDescription', u'Coding App Launcher - Visual Builder & Configurator'),
             StringStruct(u'FileVersion', u'1.1.0.0'),
             StringStruct(u'InternalName', u'CodingLauncherBuilder'),
-            StringStruct(u'LegalCopyright', u'Copyright (c) 2026 Sebastian Chitu (sebiseba2022)'),
+            StringStruct(u'LegalCopyright', u'Copyright (c) 2026 Sebastian Chitu (sebiseba2022). All Rights Reserved.'),
             StringStruct(u'OriginalFilename', u'CodingLauncherBuilder.exe'),
             StringStruct(u'ProductName', u'Coding App Launcher'),
             StringStruct(u'ProductVersion', u'1.1.0.0'),
-            StringStruct(u'Comments', u'Open-source Windows app launcher builder (https://github.com/sebiseba2022/coding-app-launcher)')
+            StringStruct(u'Comments', u'Coding App Launcher Builder by Sebastian Chitu (https://github.com/sebiseba2022/coding-app-launcher)')
           ]
         )
       ]

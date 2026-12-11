@@ -279,7 +279,7 @@ def run_preview_launcher(config):
             except Exception:
                 pass
             state["timer_id"] = None
-        status_lbl.configure(text="⛔ OPRIRE FORȚATĂ — Lansare anulată!", fg="#EF4444")
+        status_lbl.configure(text="S-a executat oprirea fortata a lansarii.", fg="#FF0000")
         root.after(900, lambda: root.destroy() if root.winfo_exists() else None)
 
     def launch_apps_and_close():
