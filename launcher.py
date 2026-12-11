@@ -1,5 +1,6 @@
 import os
 import sys
+import ctypes
 import subprocess
 import tkinter as tk
 
@@ -105,21 +106,21 @@ class FloatingGifSplash:
         else:
             w, h = 380, 380
 
-        banner_h = 36
-        total_h = h + banner_h
+        self.gif_w = w
+        self.gif_h = h
 
-        # Centrare pe ecran
+        # Centrare pe ecran (doar GIF-ul, fără text inițial)
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
         x = (sw - w) // 2
-        y = (sh - total_h) // 2
-        self.root.geometry(f"{w}x{total_h}+{x}+{y}")
+        y = (sh - h) // 2
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
 
         self.aborted = False
         self.can_abort = True
         self.launch_timer_id = None
 
-        # GIF-ul animat
+        # Doar GIF-ul animat pe ecran
         if self.frames:
             self.label = tk.Label(
                 self.root,
@@ -131,27 +132,19 @@ class FloatingGifSplash:
             self.label.pack(fill="both", expand=True)
             self.animate_gif()
 
-        # Mesaj status / oprire forțată sub GIF
-        self.status_label = tk.Label(
-            self.root,
-            text="Apasă ESC în primele 2s pentru oprire forțată",
-            font=("Segoe UI", 9, "bold"),
-            fg="#9CA3AF",
-            bg="#000000",
-            height=2
-        )
-        self.status_label.pack(fill="x", side="bottom")
-
         # Asigură focusul ferestrei pentru captarea imediată a tastei ESC
         self.root.lift()
         self.root.focus_force()
 
-        # În primele 2 secunde, tasta ESC oprește forțat lansarea
+        # În primele 2 secunde, tasta ESC oprește forțat lansarea (global sau local)
         self.root.bind("<Escape>", self.on_escape_pressed)
         self.root.bind("<Button-1>", lambda e: self.finish_and_launch() if not self.aborted else None)
 
         # După 2 secunde, fereastra de oprire forțată se închide
         self.root.after(ABORT_WINDOW_MS, self.disable_abort_window)
+
+        # Verificare globală tasta ESC (funcționează chiar dacă fereastra nu are focus)
+        self.poll_global_escape()
 
         # După durata configurată (3 secunde), închide splash-ul și deschide aplicațiile
         self.launch_timer_id = self.root.after(DISPLAY_DURATION_MS, self.finish_and_launch)
@@ -175,11 +168,21 @@ class FloatingGifSplash:
         self.label.configure(image=self.frames[self.frame_index])
         self.root.after(70, self.animate_gif)
 
+    def poll_global_escape(self):
+        if not self.can_abort or self.aborted or not self.root.winfo_exists():
+            return
+        try:
+            if ctypes.windll.user32.GetAsyncKeyState(0x1B) & 0x8000:
+                self.on_escape_pressed()
+                return
+        except Exception:
+            pass
+        self.root.after(40, self.poll_global_escape)
+
     def disable_abort_window(self):
         if self.aborted or not self.root.winfo_exists():
             return
         self.can_abort = False
-        self.status_label.configure(text="🚀 Se lansează aplicațiile...", fg="#00FFA3")
 
     def on_escape_pressed(self, event=None):
         if not self.can_abort or self.aborted:
@@ -191,10 +194,34 @@ class FloatingGifSplash:
             except Exception:
                 pass
             self.launch_timer_id = None
-        self.status_label.configure(
-            text="⛔ OPRIRE FORȚATĂ — Lansare anulată!",
-            fg="#EF4444"
-        )
+
+        # Afișează textul roșu direct pe fundal transparent, sub GIF
+        trans_key = "#010203"
+        msg_win = tk.Toplevel(self.root)
+        msg_win.overrideredirect(True)
+        msg_win.attributes("-topmost", True)
+        msg_win.configure(bg=trans_key)
+        try:
+            msg_win.wm_attributes("-transparentcolor", trans_key)
+        except Exception:
+            pass
+
+        sw = self.root.winfo_screenwidth()
+        sh = self.root.winfo_screenheight()
+        msg_w = max(self.gif_w, 420)
+        msg_h = 40
+        msg_x = (sw - msg_w) // 2
+        msg_y = (sh + self.gif_h) // 2 + 8
+        msg_win.geometry(f"{msg_w}x{msg_h}+{msg_x}+{msg_y}")
+
+        tk.Label(
+            msg_win,
+            text="S-a executat oprirea fortata a lansarii.",
+            font=("Segoe UI", 11, "bold"),
+            fg="#FF0000",
+            bg=trans_key
+        ).pack(fill="both", expand=True)
+
         self.root.after(900, self.close_without_launch)
 
     def close_without_launch(self):
