@@ -1,0 +1,24 @@
+TERMENI ȘI CONDIȚII DE UTILIZARE (EULA)
+Coding App Launcher v1.1.0
+Autor: Sebastian Chițu (sebiseba2022)
+Repository: https://github.com/sebiseba2022/coding-app-launcher
+
+1. ACCEPTAREA TERMENILOR
+Prin instalarea și utilizarea aplicației Coding App Launcher („Software-ul”), sunteți de acord cu acești Termeni și Condiții și cu Licența MIT inclusă.
+
+2. DESCRIEREA SOFTWARE-ULUI
+Coding App Launcher este un utilitar open-source pentru Windows care permite lansarea rapidă a unui set configurabil de aplicații de dezvoltare, împreună cu un splash screen animat (GIF) și opțiunea de oprire forțată prin tasta ESC în primele 2 secunde.
+
+3. CONFIDENȚIALITATE ȘI SECURITATE
+- Software-ul rulează 100% local pe calculatorul dumneavoastră.
+- Nu colectează, nu stochează extern și nu transmite date personale sau telemetrie către terți.
+- Scanează doar scurtăturile locale din Windows și profilurile locale de browser (Brave/Chrome) pentru a facilita configurarea.
+
+4. LIMITAREA RĂSPUNDERII
+Software-ul este oferit „CA ATARE” („AS IS”), fără garanții de niciun fel, explicite sau implicite. Autorul nu este responsabil pentru eventuale pierderi de date sau probleme apărute în urma utilizării aplicației.
+
+5. LICENȚĂ
+Acest proiect este distribuit sub Licența MIT. Codul sursă este disponibil public pe GitHub.
+
+------------------------------------------------------------------------
+Copyright (c) 2026 Sebastian Chițu (sebiseba2022). Toate drepturile rezervate.

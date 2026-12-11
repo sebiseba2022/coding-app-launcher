@@ -1,0 +1,98 @@
+name: Build & Release Windows Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag version (e.g. v1.1.0)'
+        required: false
+        default: 'v1.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build CodingLauncherBuilder.exe
+        run: |
+          python -m PyInstaller --noconsole --onefile --noconfirm --clean `
+            --icon coding_begin.ico `
+            --version-file version_info_builder.txt `
+            --add-data "coding_begin.gif;." `
+            --add-data "coding_begin.ico;." `
+            --add-data "version_info_launcher.txt;." `
+            --name CodingLauncherBuilder `
+            builder.py
+
+      - name: Build CodingLauncher.exe
+        run: |
+          python -m PyInstaller --noconsole --onefile --noconfirm --clean `
+            --icon coding_begin.ico `
+            --version-file version_info_launcher.txt `
+            --add-data "coding_begin.gif;." `
+            --add-data "coding_begin.ico;." `
+            --name CodingLauncher `
+            launcher.py
+
+      - name: Build Inno Setup Installer Wizard
+        run: |
+          iscc installer.iss
+
+      - name: Generate SHA256 Checksums
+        shell: pwsh
+        run: |
+          $files = @(
+            "dist\installer\CodingLauncher_Setup_v1.1.0.exe",
+            "dist\CodingLauncherBuilder.exe",
+            "dist\CodingLauncher.exe"
+          )
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLower()
+            $name = Split-Path $f -Leaf
+            "$hash  $name"
+          }
+          $lines | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding utf8
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+          name: "Coding App Launcher ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}"
+          generate_release_notes: true
+          body: |
+            ## 🚀 Coding App Launcher
+
+            ### Noutăți în această versiune:
+            - ⛔ **Oprire forțată cu `ESC` în primele 2 secunde:** Apasă tasta `ESC` în primele 2 secunde de la pornire pentru a anula lansarea aplicațiilor, cu mesaj vizual „OPRIRE FORȚATĂ” afișat sub GIF.
+            - 🧙 **Installer Wizard Windows (`CodingLauncher_Setup_v1.1.0.exe`):** Instalare ghidată cu Termeni și Condiții, scurtături Start Menu / Desktop și dezinstalare curată.
+            - 🛡️ **Metadate complete executabil:** Autor, versiune, descriere și checksum-uri SHA256 incluse.
+
+            ### 📦 Fișiere disponibile:
+            - **`CodingLauncher_Setup_v1.1.0.exe`** — Installer Wizard recomandat pentru Windows
+            - **`CodingLauncherBuilder.exe`** — Versiune portabilă Builder & Configurator
+            - **`CodingLauncher.exe`** — Versiune portabilă Launcher rapid
+            - **`SHA256SUMS.txt`** — Verificare integritate fișiere
+          files: |
+            dist/installer/CodingLauncher_Setup_v1.1.0.exe
+            dist/CodingLauncherBuilder.exe
+            dist/CodingLauncher.exe
+            dist/SHA256SUMS.txt

@@ -31,6 +31,8 @@ GITHUB_FALLBACKS = [
 
 # Durata afișării iconiței/GIF-ului plutitor (3 secunde)
 DISPLAY_DURATION_MS = 3000
+# Fereastra de timp (primele 2 secunde) în care ESC oprește forțat lansarea
+ABORT_WINDOW_MS = 2000
 
 # ==============================================================================
 # UTILITARE
@@ -103,14 +105,21 @@ class FloatingGifSplash:
         else:
             w, h = 380, 380
 
+        banner_h = 36
+        total_h = h + banner_h
+
         # Centrare pe ecran
         sw = self.root.winfo_screenwidth()
         sh = self.root.winfo_screenheight()
         x = (sw - w) // 2
-        y = (sh - h) // 2
-        self.root.geometry(f"{w}x{h}+{x}+{y}")
+        y = (sh - total_h) // 2
+        self.root.geometry(f"{w}x{total_h}+{x}+{y}")
 
-        # Doar GIF-ul pe ecran, fără niciun alt element vizual
+        self.aborted = False
+        self.can_abort = True
+        self.launch_timer_id = None
+
+        # GIF-ul animat
         if self.frames:
             self.label = tk.Label(
                 self.root,
@@ -122,12 +131,30 @@ class FloatingGifSplash:
             self.label.pack(fill="both", expand=True)
             self.animate_gif()
 
-        # Posibilitate de închidere anticipată prin click sau tasta ESC
-        self.root.bind("<Escape>", lambda e: self.finish_and_launch())
-        self.root.bind("<Button-1>", lambda e: self.finish_and_launch())
+        # Mesaj status / oprire forțată sub GIF
+        self.status_label = tk.Label(
+            self.root,
+            text="Apasă ESC în primele 2s pentru oprire forțată",
+            font=("Segoe UI", 9, "bold"),
+            fg="#9CA3AF",
+            bg="#000000",
+            height=2
+        )
+        self.status_label.pack(fill="x", side="bottom")
 
-        # După exact 3 secunde, închide iconița plutitoare și deschide automat toate aplicațiile
-        self.root.after(DISPLAY_DURATION_MS, self.finish_and_launch)
+        # Asigură focusul ferestrei pentru captarea imediată a tastei ESC
+        self.root.lift()
+        self.root.focus_force()
+
+        # În primele 2 secunde, tasta ESC oprește forțat lansarea
+        self.root.bind("<Escape>", self.on_escape_pressed)
+        self.root.bind("<Button-1>", lambda e: self.finish_and_launch() if not self.aborted else None)
+
+        # După 2 secunde, fereastra de oprire forțată se închide
+        self.root.after(ABORT_WINDOW_MS, self.disable_abort_window)
+
+        # După durata configurată (3 secunde), închide splash-ul și deschide aplicațiile
+        self.launch_timer_id = self.root.after(DISPLAY_DURATION_MS, self.finish_and_launch)
 
     def load_gif_frames(self):
         if not os.path.exists(self.gif_path):
@@ -142,13 +169,43 @@ class FloatingGifSplash:
                 break
 
     def animate_gif(self):
-        if not self.frames:
+        if not self.frames or not self.root.winfo_exists():
             return
         self.frame_index = (self.frame_index + 1) % len(self.frames)
         self.label.configure(image=self.frames[self.frame_index])
         self.root.after(70, self.animate_gif)
 
+    def disable_abort_window(self):
+        if self.aborted or not self.root.winfo_exists():
+            return
+        self.can_abort = False
+        self.status_label.configure(text="🚀 Se lansează aplicațiile...", fg="#00FFA3")
+
+    def on_escape_pressed(self, event=None):
+        if not self.can_abort or self.aborted:
+            return
+        self.aborted = True
+        if self.launch_timer_id is not None:
+            try:
+                self.root.after_cancel(self.launch_timer_id)
+            except Exception:
+                pass
+            self.launch_timer_id = None
+        self.status_label.configure(
+            text="⛔ OPRIRE FORȚATĂ — Lansare anulată!",
+            fg="#EF4444"
+        )
+        self.root.after(900, self.close_without_launch)
+
+    def close_without_launch(self):
+        try:
+            self.root.destroy()
+        except Exception:
+            pass
+
     def finish_and_launch(self):
+        if self.aborted:
+            return
         # Distruge fereastra plutitoare
         try:
             self.root.destroy()

@@ -1,6 +1,8 @@
 import os
 import sys
 import json
+import shlex
+import pprint
 import time
 import shutil
 import threading
@@ -122,6 +124,87 @@ $items | ConvertTo-Json -Compress
 # ==============================================================================
 # MOTORUL DE LANSARE PENTRU TESTARE PREVIEW
 # ==============================================================================
+# MOTORUL DE LANSARE (PREVIEW & HELPERE)
+# ==============================================================================
+def split_exe_and_args(path_str, args_str=""):
+    """Separă calea executabilului de eventualele argumente incluse accidental în calea fișierului."""
+    path_str = (path_str or "").strip()
+    args_str = (args_str or "").strip()
+    if not path_str or os.path.exists(path_str):
+        return path_str, args_str
+    unquoted = path_str.strip('"').strip("'")
+    if os.path.exists(unquoted):
+        return unquoted, args_str
+    lower = path_str.lower()
+    for ext in [".exe", ".bat", ".cmd", ".lnk", ".ps1"]:
+        idx = 0
+        while True:
+            idx = lower.find(ext, idx)
+            if idx == -1:
+                break
+            cand = path_str[:idx + len(ext)].strip().strip('"').strip("'")
+            if os.path.exists(cand):
+                rem = path_str[idx + len(ext):].strip()
+                combined = f"{rem} {args_str}".strip()
+                return cand, combined
+            idx += len(ext)
+    return path_str, args_str
+
+def resolve_browser_profile(exe_path, args_str):
+    """Rezolvă automat numele de profil de browser (ex: 'Facultate') la folderul intern real (ex: 'Profile 2')."""
+    if not args_str or "--profile-directory" not in args_str:
+        return args_str
+    lower_exe = (exe_path or "").lower()
+    if "brave" not in lower_exe and "chrome" not in lower_exe:
+        return args_str
+
+    configs = [
+        ("brave", r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data\Local State"),
+        ("chrome", r"%LOCALAPPDATA%\Google\Chrome\User Data\Local State")
+    ]
+    for bname, ppath in configs:
+        if bname in lower_exe:
+            full_path = os.path.expandvars(ppath)
+            if os.path.exists(full_path):
+                try:
+                    with open(full_path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    info_cache = data.get("profile", {}).get("info_cache", {})
+                    for part in args_str.split():
+                        if part.startswith("--profile-directory="):
+                            val = part.split("=", 1)[1].strip('"').strip("'")
+                            for folder_key, pinfo in info_cache.items():
+                                pname = pinfo.get("name", "")
+                                if pname.lower() == val.lower() and folder_key.lower() != val.lower():
+                                    args_str = args_str.replace(part, f'--profile-directory="{folder_key}"')
+                                    break
+                except Exception:
+                    pass
+    return args_str
+
+def launch_single_app(raw_path, raw_args=""):
+    """Lansează o aplicație pe baza căii și argumentelor cu gestionare robustă a ghilimelelor și profilurilor."""
+    p, args = split_exe_and_args(raw_path, raw_args)
+    if not p or not os.path.exists(p):
+        return False
+    args = resolve_browser_profile(p, args)
+    try:
+        if p.lower().endswith(".lnk") and not args:
+            os.startfile(p)
+            return True
+        if args:
+            try:
+                cmd_args = shlex.split(args, posix=True)
+            except Exception:
+                cmd_args = args.split()
+            subprocess.Popen([p] + cmd_args)
+        else:
+            os.startfile(p)
+        return True
+    except Exception as e:
+        print(f"Eroare lansare {p}: {e}")
+        return False
+
 def run_preview_launcher(config):
     """Lansează o instanță de test a launcher-ului plutitor cu configurația curentă."""
     gif_path = config.get("gif_path", DEFAULT_GIF)
@@ -145,11 +228,15 @@ def run_preview_launcher(config):
                 break
 
     w, h = (frames[0].width(), frames[0].height()) if frames else (380, 380)
+    banner_h = 36
+    total_h = h + banner_h
     sw = root.winfo_screenwidth()
     sh = root.winfo_screenheight()
     x = (sw - w) // 2
-    y = (sh - h) // 2
-    root.geometry(f"{w}x{h}+{x}+{y}")
+    y = (sh - total_h) // 2
+    root.geometry(f"{w}x{total_h}+{x}+{y}")
+
+    state = {"aborted": False, "can_abort": True, "timer_id": None}
 
     if frames:
         lbl = tk.Label(root, image=frames[0], bd=0, highlightthickness=0, bg="#000000")
@@ -163,26 +250,52 @@ def run_preview_launcher(config):
 
         animate()
 
+    status_lbl = tk.Label(
+        root,
+        text="Apasă ESC în primele 2s pentru oprire forțată",
+        font=("Segoe UI", 9, "bold"),
+        fg="#9CA3AF",
+        bg="#000000",
+        height=2
+    )
+    status_lbl.pack(fill="x", side="bottom")
+
+    root.lift()
+    root.focus_force()
+
+    def disable_abort():
+        if state["aborted"] or not root.winfo_exists():
+            return
+        state["can_abort"] = False
+        status_lbl.configure(text="🚀 Se lansează aplicațiile...", fg="#00FFA3")
+
+    def on_escape(event=None):
+        if not state["can_abort"] or state["aborted"]:
+            return
+        state["aborted"] = True
+        if state["timer_id"] is not None:
+            try:
+                root.after_cancel(state["timer_id"])
+            except Exception:
+                pass
+            state["timer_id"] = None
+        status_lbl.configure(text="⛔ OPRIRE FORȚATĂ — Lansare anulată!", fg="#EF4444")
+        root.after(900, lambda: root.destroy() if root.winfo_exists() else None)
+
     def launch_apps_and_close():
+        if state["aborted"]:
+            return
         try:
             root.destroy()
         except Exception:
             pass
         for app in apps:
-            p = app.get("path", "")
-            args = app.get("args", "").strip()
-            if p and os.path.exists(p):
-                try:
-                    if args:
-                        subprocess.Popen([p] + args.split())
-                    else:
-                        os.startfile(p)
-                except Exception as ex:
-                    print(f"Eroare lansare {p}: {ex}")
+            launch_single_app(app.get("path", ""), app.get("args", ""))
 
-    root.bind("<Escape>", lambda e: launch_apps_and_close())
-    root.bind("<Button-1>", lambda e: launch_apps_and_close())
-    root.after(duration_ms, launch_apps_and_close)
+    root.bind("<Escape>", on_escape)
+    root.bind("<Button-1>", lambda e: launch_apps_and_close() if not state["aborted"] else None)
+    root.after(min(2000, duration_ms), disable_abort)
+    state["timer_id"] = root.after(duration_ms, launch_apps_and_close)
 
 # ==============================================================================
 # GENERATORUL DE COD & EXECUTABIL PENTRU PYINSTALLER
@@ -190,30 +303,103 @@ def run_preview_launcher(config):
 RUNNER_CODE_TEMPLATE = '''# Generated by Coding Launcher Builder
 import os
 import sys
+import json
+import shlex
 import subprocess
 import tkinter as tk
 
-CONFIG = {config_json}
+# Compatibilitate valori booleene JSON/Python
+true = True
+false = False
+null = None
+
+CONFIG = __CONFIG_JSON__
 
 def resource_path(relative_path):
     if hasattr(sys, "_MEIPASS"):
         return os.path.join(sys._MEIPASS, relative_path)
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), relative_path)
 
+def split_exe_and_args(path_str, args_str=""):
+    path_str = (path_str or "").strip()
+    args_str = (args_str or "").strip()
+    if not path_str or os.path.exists(path_str):
+        return path_str, args_str
+    unquoted = path_str.strip('"').strip("'")
+    if os.path.exists(unquoted):
+        return unquoted, args_str
+    lower = path_str.lower()
+    for ext in [".exe", ".bat", ".cmd", ".lnk", ".ps1"]:
+        idx = 0
+        while True:
+            idx = lower.find(ext, idx)
+            if idx == -1:
+                break
+            cand = path_str[:idx + len(ext)].strip().strip('"').strip("'")
+            if os.path.exists(cand):
+                rem = path_str[idx + len(ext):].strip()
+                combined = f"{rem} {args_str}".strip()
+                return cand, combined
+            idx += len(ext)
+    return path_str, args_str
+
+def resolve_browser_profile(exe_path, args_str):
+    if not args_str or "--profile-directory" not in args_str:
+        return args_str
+    lower_exe = (exe_path or "").lower()
+    if "brave" not in lower_exe and "chrome" not in lower_exe:
+        return args_str
+
+    configs = [
+        ("brave", r"%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Local State"),
+        ("chrome", r"%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Local State")
+    ]
+    for bname, ppath in configs:
+        if bname in lower_exe:
+            full_path = os.path.expandvars(ppath)
+            if os.path.exists(full_path):
+                try:
+                    with open(full_path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    info_cache = data.get("profile", {}).get("info_cache", {})
+                    for part in args_str.split():
+                        if part.startswith("--profile-directory="):
+                            val = part.split("=", 1)[1].strip('"').strip("'")
+                            for folder_key, pinfo in info_cache.items():
+                                pname = pinfo.get("name", "")
+                                if pname.lower() == val.lower() and folder_key.lower() != val.lower():
+                                    args_str = args_str.replace(part, f'--profile-directory="{folder_key}"')
+                                    break
+                except Exception:
+                    pass
+    return args_str
+
+def launch_single_app(raw_path, raw_args=""):
+    p, args = split_exe_and_args(raw_path, raw_args)
+    if not p or not os.path.exists(p):
+        return False
+    args = resolve_browser_profile(p, args)
+    try:
+        if p.lower().endswith(".lnk") and not args:
+            os.startfile(p)
+            return True
+        if args:
+            try:
+                cmd_args = shlex.split(args, posix=True)
+            except Exception:
+                cmd_args = args.split()
+            subprocess.Popen([p] + cmd_args)
+        else:
+            os.startfile(p)
+        return True
+    except Exception:
+        return False
+
 def launch_all():
     for app in CONFIG.get("apps", []):
         if not app.get("enabled", True):
             continue
-        p = app.get("path", "")
-        args = app.get("args", "").strip()
-        if p and os.path.exists(p):
-            try:
-                if args:
-                    subprocess.Popen([p] + args.split())
-                else:
-                    os.startfile(p)
-            except Exception:
-                pass
+        launch_single_app(app.get("path", ""), app.get("args", ""))
 
 def main():
     root = tk.Tk()
@@ -245,9 +431,13 @@ def main():
 
     w = frames[0].width() if frames else 380
     h = frames[0].height() if frames else 380
+    banner_h = 36
+    total_h = h + banner_h
     sw = root.winfo_screenwidth()
     sh = root.winfo_screenheight()
-    root.geometry(f"{{w}}x{{h}}+{{(sw - w) // 2}}+{{(sh - h) // 2}}")
+    root.geometry(f"{w}x{total_h}+{(sw - w) // 2}+{(sh - total_h) // 2}")
+
+    state = {"aborted": False, "can_abort": True, "timer_id": None}
 
     if frames:
         lbl = tk.Label(root, image=frames[0], bd=0, highlightthickness=0, bg="#000000")
@@ -261,18 +451,53 @@ def main():
 
         animate()
 
+    status_lbl = tk.Label(
+        root,
+        text="Apasă ESC în primele 2s pentru oprire forțată",
+        font=("Segoe UI", 9, "bold"),
+        fg="#9CA3AF",
+        bg="#000000",
+        height=2
+    )
+    status_lbl.pack(fill="x", side="bottom")
+
+    root.lift()
+    root.focus_force()
+
+    def disable_abort():
+        if state["aborted"] or not root.winfo_exists():
+            return
+        state["can_abort"] = False
+        status_lbl.configure(text="🚀 Se lansează aplicațiile...", fg="#00FFA3")
+
+    def on_escape(event=None):
+        if not state["can_abort"] or state["aborted"]:
+            return
+        state["aborted"] = True
+        if state["timer_id"] is not None:
+            try:
+                root.after_cancel(state["timer_id"])
+            except Exception:
+                pass
+            state["timer_id"] = None
+        status_lbl.configure(text="⛔ OPRIRE FORȚATĂ — Lansare anulată!", fg="#EF4444")
+        root.after(900, lambda: root.destroy() if root.winfo_exists() else None)
+
     def finish():
+        if state["aborted"]:
+            return
         try:
             root.destroy()
         except Exception:
             pass
         launch_all()
 
-    root.bind("<Escape>", lambda e: finish())
-    root.bind("<Button-1>", lambda e: finish())
+    root.bind("<Escape>", on_escape)
+    root.bind("<Button-1>", lambda e: finish() if not state["aborted"] else None)
 
     duration = int(CONFIG.get("duration_seconds", 3) * 1000)
-    root.after(duration, finish)
+    root.after(min(2000, duration), disable_abort)
+    state["timer_id"] = root.after(duration, finish)
     root.mainloop()
 
 if __name__ == "__main__":
@@ -995,18 +1220,28 @@ class LauncherBuilderApp:
             return
         idx = self.app_tree.index(sel[0])
         app = self.config["apps"][idx]
+        clean_p, clean_a = split_exe_and_args(app.get("path", ""), app.get("args", ""))
+        app["path"] = clean_p
+        app["args"] = clean_a
         self.edit_name_var.set(app.get("name", ""))
-        self.edit_args_var.set(app.get("args", ""))
-        self.edit_path_var.set(app.get("path", ""))
+        self.edit_args_var.set(clean_a)
+        self.edit_path_var.set(clean_p)
 
     def save_app_edits(self):
         sel = self.app_tree.selection()
         if not sel:
             return
         idx = self.app_tree.index(sel[0])
+        raw_p = self.edit_path_var.get().strip()
+        raw_a = self.edit_args_var.get().strip()
+        clean_p, clean_a = split_exe_and_args(raw_p, raw_a)
+
+        self.edit_path_var.set(clean_p)
+        self.edit_args_var.set(clean_a)
+
         self.config["apps"][idx]["name"] = self.edit_name_var.get().strip()
-        self.config["apps"][idx]["args"] = self.edit_args_var.get().strip()
-        self.config["apps"][idx]["path"] = self.edit_path_var.get().strip()
+        self.config["apps"][idx]["args"] = clean_a
+        self.config["apps"][idx]["path"] = clean_p
         self.populate_app_tree()
 
     def toggle_app_enabled(self):
@@ -1105,7 +1340,7 @@ class LauncherBuilderApp:
             {
                 "name": "Brave Browser (Facultate)",
                 "path": r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
-                "args": '--profile-directory="Facultate"',
+                "args": '--profile-directory="Profile 2"',
                 "enabled": True
             },
             {
@@ -1117,7 +1352,7 @@ class LauncherBuilderApp:
             {
                 "name": "Antigravity IDE",
                 "path": r"C:\Users\chitu\AppData\Local\Programs\Antigravity IDE\Antigravity IDE.exe",
-                "args": "",
+                "args": r'"C:\Stocare\GithubRepos\ulbsint\internships"',
                 "enabled": True
             },
             {
@@ -1149,6 +1384,12 @@ class LauncherBuilderApp:
             exe_name = exe_name[:-4]
         self.config["exe_name"] = exe_name or "custom_launcher"
 
+        # Sanitizează căile și argumentele peste toate aplicațiile configurate
+        for app in self.config.get("apps", []):
+            p, a = split_exe_and_args(app.get("path", ""), app.get("args", ""))
+            app["path"] = p
+            app["args"] = a
+
     # --------------------------------------------------------------------------
     # TEST PREVIEW & BUILD .EXE
     # --------------------------------------------------------------------------
@@ -1173,6 +1414,7 @@ class LauncherBuilderApp:
         prog_win.resizable(False, False)
         prog_win.transient(self.root)
         prog_win.grab_set()
+        prog_win.protocol("WM_DELETE_WINDOW", lambda: prog_win.destroy())
 
         sw = prog_win.winfo_screenwidth()
         sh = prog_win.winfo_screenheight()
@@ -1207,32 +1449,49 @@ class LauncherBuilderApp:
                 if not os.path.exists(ico_path) and os.path.exists(DEFAULT_ICO):
                     ico_path = DEFAULT_ICO
 
-                # Scrie codul runner
-                formatted_config = json.dumps(self.config, indent=2)
-                script_content = RUNNER_CODE_TEMPLATE.format(config_json=formatted_config)
-                with open(runner_path, "w", encoding="utf-8") as f:
-                    f.write(script_content)
-
-                # 2. Execută PyInstaller
-                p_status.configure(text="Rulare PyInstaller (împachetare într-un singur fișier .exe cu iconiță)...")
-                python_bin = sys.executable
-                if getattr(sys, "frozen", False):
-                    python_bin = shutil.which("python") or shutil.which("py") or "python"
-
-                cmd = [
-                    python_bin, "-m", "PyInstaller",
-                    "--noconsole",
-                    "--onefile",
-                    "--add-data", f"{gif_filename};."
-                ]
-
+                local_ico = None
                 if os.path.exists(ico_path):
                     ico_filename = os.path.basename(ico_path)
                     local_ico = os.path.join(BASE_DIR, ico_filename)
                     if os.path.abspath(ico_path) != os.path.abspath(local_ico):
                         shutil.copy2(ico_path, local_ico)
+
+                # Scrie codul runner
+                formatted_config = pprint.pformat(self.config, indent=2)
+                script_content = RUNNER_CODE_TEMPLATE.replace("__CONFIG_JSON__", formatted_config)
+                with open(runner_path, "w", encoding="utf-8") as f:
+                    f.write(script_content)
+
+                # 2. Execută PyInstaller
+                self.root.after(0, lambda: p_status.configure(text="Rulare PyInstaller (împachetare într-un singur fișier .exe cu iconiță)..."))
+                python_bin = sys.executable
+                if getattr(sys, "frozen", False):
+                    python_bin = shutil.which("python") or shutil.which("py") or "python"
+
+                # Folderul de destinație: dacă BASE_DIR este dist, punem direct acolo, altfel în subfolderul dist
+                if os.path.basename(BASE_DIR).lower() == "dist":
+                    dist_dir = BASE_DIR
+                else:
+                    dist_dir = os.path.join(BASE_DIR, "dist")
+                os.makedirs(dist_dir, exist_ok=True)
+
+                cmd = [
+                    python_bin, "-m", "PyInstaller",
+                    "--noconsole",
+                    "--onefile",
+                    "--noconfirm",
+                    "--clean",
+                    "--distpath", dist_dir,
+                    "--add-data", f"{local_gif};."
+                ]
+
+                if local_ico and os.path.exists(local_ico):
                     cmd.extend(["--icon", local_ico])
-                    cmd.extend(["--add-data", f"{ico_filename};."])
+                    cmd.extend(["--add-data", f"{local_ico};."])
+
+                ver_file = resource_path("version_info_launcher.txt")
+                if os.path.exists(ver_file):
+                    cmd.extend(["--version-file", ver_file])
 
                 cmd.extend([
                     "--name", exe_name,
@@ -1242,13 +1501,14 @@ class LauncherBuilderApp:
                 proc = subprocess.run(cmd, cwd=BASE_DIR, capture_output=True, text=True)
 
                 if proc.returncode == 0:
-                    out_exe = os.path.join(BASE_DIR, "dist", f"{exe_name}.exe")
-                    self.root.after(0, lambda: self.on_build_success(prog_win, out_exe))
+                    out_exe = os.path.join(dist_dir, f"{exe_name}.exe")
+                    self.root.after(0, lambda target=out_exe: self.on_build_success(prog_win, target))
                 else:
-                    err_msg = proc.stderr or proc.stdout
-                    self.root.after(0, lambda: self.on_build_error(prog_win, err_msg))
+                    err_msg = (proc.stderr or proc.stdout or "Eroare necunoscută").strip()
+                    self.root.after(0, lambda msg=err_msg: self.on_build_error(prog_win, msg))
             except Exception as e:
-                self.root.after(0, lambda: self.on_build_error(prog_win, str(e)))
+                err_text = f"{type(e).__name__}: {e}"
+                self.root.after(0, lambda msg=err_text: self.on_build_error(prog_win, msg))
 
         threading.Thread(target=build_thread, daemon=True).start()
 
