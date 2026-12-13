@@ -79,6 +79,7 @@ def launch_all_apps():
 class FloatingGifSplash:
     def __init__(self, root):
         self.root = root
+        self.root.withdraw()
 
         # Fără ramă de fereastră (fără bară de titlu, butoane, chenar)
         self.root.overrideredirect(True)
@@ -114,7 +115,6 @@ class FloatingGifSplash:
         sh = self.root.winfo_screenheight()
         x = (sw - w) // 2
         y = (sh - h) // 2
-        self.root.geometry(f"{w}x{h}+{x}+{y}")
 
         self.aborted = False
         self.can_abort = True
@@ -132,7 +132,11 @@ class FloatingGifSplash:
             self.label.pack(fill="both", expand=True)
             self.animate_gif()
 
-        # Asigură focusul ferestrei pentru captarea imediată a tastei ESC
+        # Asigură poziționarea corectă pe centru și focusul ferestrei
+        self.root.update_idletasks()
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
+        self.root.deiconify()
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
         self.root.lift()
         self.root.focus_force()
 
@@ -198,6 +202,7 @@ class FloatingGifSplash:
         # Afișează textul roșu direct pe fundal transparent, sub GIF
         trans_key = "#010203"
         msg_win = tk.Toplevel(self.root)
+        msg_win.withdraw()
         msg_win.overrideredirect(True)
         msg_win.attributes("-topmost", True)
         msg_win.configure(bg=trans_key)
@@ -212,7 +217,7 @@ class FloatingGifSplash:
         msg_h = 40
         msg_x = (sw - msg_w) // 2
         msg_y = (sh + self.gif_h) // 2 + 8
-        msg_win.geometry(f"{msg_w}x{msg_h}+{msg_x}+{msg_y}")
+        msg_geom = f"{msg_w}x{msg_h}+{msg_x}+{msg_y}"
 
         tk.Label(
             msg_win,
@@ -221,6 +226,11 @@ class FloatingGifSplash:
             fg="#FF0000",
             bg=trans_key
         ).pack(fill="both", expand=True)
+
+        msg_win.update_idletasks()
+        msg_win.geometry(msg_geom)
+        msg_win.deiconify()
+        msg_win.geometry(msg_geom)
 
         self.root.after(900, self.close_without_launch)
 

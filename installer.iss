@@ -2,7 +2,7 @@
 ; Author: Chitu Florian Sebastian (sebiseba2022)
 
 #define MyAppName "Coding App Launcher"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "Chitu Florian Sebastian (sebiseba2022)"
 #define MyAppURL "https://github.com/sebiseba2022/coding-app-launcher"
 #define MyBuilderExe "CodingLauncherBuilder.exe"

@@ -213,6 +213,7 @@ def run_preview_launcher(config):
     apps = [app for app in config.get("apps", []) if app.get("enabled", True)]
 
     root = tk.Toplevel()
+    root.withdraw()
     root.overrideredirect(True)
     root.attributes("-topmost", True)
     root.configure(bg="#000000")
@@ -233,7 +234,6 @@ def run_preview_launcher(config):
     sh = root.winfo_screenheight()
     x = (sw - w) // 2
     y = (sh - h) // 2
-    root.geometry(f"{w}x{h}+{x}+{y}")
 
     state = {"aborted": False, "can_abort": True, "timer_id": None}
 
@@ -249,6 +249,10 @@ def run_preview_launcher(config):
 
         animate()
 
+    root.update_idletasks()
+    root.geometry(f"{w}x{h}+{x}+{y}")
+    root.deiconify()
+    root.geometry(f"{w}x{h}+{x}+{y}")
     root.lift()
     root.focus_force()
 
@@ -269,6 +273,7 @@ def run_preview_launcher(config):
             state["timer_id"] = None
         trans_key = "#010203"
         msg_win = tk.Toplevel(root)
+        msg_win.withdraw()
         msg_win.overrideredirect(True)
         msg_win.attributes("-topmost", True)
         msg_win.configure(bg=trans_key)
@@ -278,7 +283,7 @@ def run_preview_launcher(config):
             pass
         msg_w = max(w, 420)
         msg_h = 40
-        msg_win.geometry(f"{msg_w}x{msg_h}+{(sw - msg_w) // 2}+{(sh + h) // 2 + 8}")
+        msg_geom = f"{msg_w}x{msg_h}+{(sw - msg_w) // 2}+{(sh + h) // 2 + 8}"
         tk.Label(
             msg_win,
             text="S-a executat oprirea fortata a lansarii.",
@@ -286,6 +291,10 @@ def run_preview_launcher(config):
             fg="#FF0000",
             bg=trans_key
         ).pack(fill="both", expand=True)
+        msg_win.update_idletasks()
+        msg_win.geometry(msg_geom)
+        msg_win.deiconify()
+        msg_win.geometry(msg_geom)
         root.after(900, lambda: root.destroy() if root.winfo_exists() else None)
 
     def launch_apps_and_close():
@@ -422,6 +431,7 @@ def launch_all():
 
 def main():
     root = tk.Tk()
+    root.withdraw()
     root.overrideredirect(True)
     root.attributes("-topmost", True)
     root.configure(bg="#000000")
@@ -452,7 +462,8 @@ def main():
     h = frames[0].height() if frames else 380
     sw = root.winfo_screenwidth()
     sh = root.winfo_screenheight()
-    root.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 2}")
+    x = (sw - w) // 2
+    y = (sh - h) // 2
 
     state = {"aborted": False, "can_abort": True, "timer_id": None}
 
@@ -468,6 +479,10 @@ def main():
 
         animate()
 
+    root.update_idletasks()
+    root.geometry(f"{w}x{h}+{x}+{y}")
+    root.deiconify()
+    root.geometry(f"{w}x{h}+{x}+{y}")
     root.lift()
     root.focus_force()
 
@@ -488,6 +503,7 @@ def main():
             state["timer_id"] = None
         trans_key = "#010203"
         msg_win = tk.Toplevel(root)
+        msg_win.withdraw()
         msg_win.overrideredirect(True)
         msg_win.attributes("-topmost", True)
         msg_win.configure(bg=trans_key)
@@ -497,7 +513,7 @@ def main():
             pass
         msg_w = max(w, 420)
         msg_h = 40
-        msg_win.geometry(f"{msg_w}x{msg_h}+{(sw - msg_w) // 2}+{(sh + h) // 2 + 8}")
+        msg_geom = f"{msg_w}x{msg_h}+{(sw - msg_w) // 2}+{(sh + h) // 2 + 8}"
         tk.Label(
             msg_win,
             text="S-a executat oprirea fortata a lansarii.",
@@ -505,6 +521,10 @@ def main():
             fg="#FF0000",
             bg=trans_key
         ).pack(fill="both", expand=True)
+        msg_win.update_idletasks()
+        msg_win.geometry(msg_geom)
+        msg_win.deiconify()
+        msg_win.geometry(msg_geom)
         root.after(900, lambda: root.destroy() if root.winfo_exists() else None)
 
     def finish():

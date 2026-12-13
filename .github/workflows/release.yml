@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release tag version (e.g. v1.2.0)'
+        description: 'Release tag version (e.g. v1.2.1)'
         required: false
-        default: 'v1.2.0'
+        default: 'v1.2.1'
 
 permissions:
   contents: write
@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         run: |
           $files = @(
-            "dist\installer\CodingLauncher_Setup_v1.2.0.exe",
+            "dist\installer\CodingLauncher_Setup_v1.2.1.exe",
             "dist\CodingLauncherBuilder.exe",
             "dist\CodingLauncher.exe"
           )
@@ -82,18 +82,17 @@ jobs:
             ## 🚀 Coding App Launcher
 
             ### Noutăți în această versiune:
-            - 🔧 **Instalare automată dependențe în Setup (`setup_deps.ps1`):** Pe stații noi, installer-ul verifică și instalează automat Python 3.11 (cu Tkinter și pip), Pillow și PyInstaller, fără a necesita configurare manuală.
-            - 🛠️ **Fix compilare `tkinter` din `CodingLauncherBuilder.exe`:** Procesul copil PyInstaller primește un mediu curat (fără variabilele `TCL_LIBRARY`/`TK_LIBRARY` moștenite din `_MEIPASS`), rezolvând eroarea `ModuleNotFoundError: No module named 'tkinter'` la executabilele generate.
-            - 🔍 **Detecție inteligentă Python în Builder:** Găsește automat runtime-ul Python validat de setup (`python_runtime.txt`) sau din locațiile standard Windows, fără să necesite repornirea sistemului.
-            - 🧙 **Installer Wizard Windows (`CodingLauncher_Setup_v1.2.0.exe`):** Instalare ghidată cu Termeni și Condiții, scurtături Start Menu / Desktop și dezinstalare curată.
+            - 🎯 **Fix centrare GIF pe ecran:** Corectează problema de poziționare în colțul stânga-sus (`+0+0`) pe Windows / Python 3.13 pentru GIF-ul plutitor și mesajul de oprire forțată `ESC`.
+            - 🔧 **Instalare automată dependențe în Setup (`setup_deps.ps1`):** Instalează automat Python (cu Tkinter și pip), Pillow și PyInstaller pe stații noi.
+            - 🛠️ **Fix compilare `tkinter` din `CodingLauncherBuilder.exe`:** Elimină moștenirea variabilelor `_MEIPASS` (`TCL_LIBRARY`/`TK_LIBRARY`) la generarea de executabile custom.
 
             ### 📦 Fișiere disponibile:
-            - **`CodingLauncher_Setup_v1.2.0.exe`** — Installer Wizard recomandat pentru Windows
+            - **`CodingLauncher_Setup_v1.2.1.exe`** — Installer Wizard recomandat pentru Windows
             - **`CodingLauncherBuilder.exe`** — Versiune portabilă Builder & Configurator
             - **`CodingLauncher.exe`** — Versiune portabilă Launcher rapid
             - **`SHA256SUMS.txt`** — Verificare integritate fișiere
           files: |
-            dist/installer/CodingLauncher_Setup_v1.2.0.exe
+            dist/installer/CodingLauncher_Setup_v1.2.1.exe
             dist/CodingLauncherBuilder.exe
             dist/CodingLauncher.exe
             dist/SHA256SUMS.txt
