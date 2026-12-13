@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release tag version (e.g. v1.1.0)'
+        description: 'Release tag version (e.g. v1.2.0)'
         required: false
-        default: 'v1.1.0'
+        default: 'v1.2.0'
 
 permissions:
   contents: write
@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         run: |
           $files = @(
-            "dist\installer\CodingLauncher_Setup_v1.1.0.exe",
+            "dist\installer\CodingLauncher_Setup_v1.2.0.exe",
             "dist\CodingLauncherBuilder.exe",
             "dist\CodingLauncher.exe"
           )
@@ -82,17 +82,18 @@ jobs:
             ## 🚀 Coding App Launcher
 
             ### Noutăți în această versiune:
-            - ⛔ **Oprire forțată cu `ESC` în primele 2 secunde:** Apasă tasta `ESC` în primele 2 secunde de la pornire pentru a anula lansarea aplicațiilor, cu mesaj vizual „OPRIRE FORȚATĂ” afișat sub GIF.
-            - 🧙 **Installer Wizard Windows (`CodingLauncher_Setup_v1.1.0.exe`):** Instalare ghidată cu Termeni și Condiții, scurtături Start Menu / Desktop și dezinstalare curată.
-            - 🛡️ **Metadate complete executabil:** Autor, versiune, descriere și checksum-uri SHA256 incluse.
+            - 🔧 **Instalare automată dependențe în Setup (`setup_deps.ps1`):** Pe stații noi, installer-ul verifică și instalează automat Python 3.11 (cu Tkinter și pip), Pillow și PyInstaller, fără a necesita configurare manuală.
+            - 🛠️ **Fix compilare `tkinter` din `CodingLauncherBuilder.exe`:** Procesul copil PyInstaller primește un mediu curat (fără variabilele `TCL_LIBRARY`/`TK_LIBRARY` moștenite din `_MEIPASS`), rezolvând eroarea `ModuleNotFoundError: No module named 'tkinter'` la executabilele generate.
+            - 🔍 **Detecție inteligentă Python în Builder:** Găsește automat runtime-ul Python validat de setup (`python_runtime.txt`) sau din locațiile standard Windows, fără să necesite repornirea sistemului.
+            - 🧙 **Installer Wizard Windows (`CodingLauncher_Setup_v1.2.0.exe`):** Instalare ghidată cu Termeni și Condiții, scurtături Start Menu / Desktop și dezinstalare curată.
 
             ### 📦 Fișiere disponibile:
-            - **`CodingLauncher_Setup_v1.1.0.exe`** — Installer Wizard recomandat pentru Windows
+            - **`CodingLauncher_Setup_v1.2.0.exe`** — Installer Wizard recomandat pentru Windows
             - **`CodingLauncherBuilder.exe`** — Versiune portabilă Builder & Configurator
             - **`CodingLauncher.exe`** — Versiune portabilă Launcher rapid
             - **`SHA256SUMS.txt`** — Verificare integritate fișiere
           files: |
-            dist/installer/CodingLauncher_Setup_v1.1.0.exe
+            dist/installer/CodingLauncher_Setup_v1.2.0.exe
             dist/CodingLauncherBuilder.exe
             dist/CodingLauncher.exe
             dist/SHA256SUMS.txt

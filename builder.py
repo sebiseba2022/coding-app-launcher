@@ -1499,10 +1499,16 @@ class LauncherBuilderApp:
                     f.write(script_content)
 
                 # 2. Execută PyInstaller
+                self.root.after(0, lambda: p_status.configure(text="Căutare mediu Python (Tkinter + PyInstaller)..."))
+                python_bin = self.find_python_for_build()
+                if not python_bin:
+                    raise RuntimeError(
+                        "Nu s-a găsit un mediu Python 3.10+ cu Tkinter și PyInstaller instalate.\n\n"
+                        "Reinstalează Coding App Launcher folosind Setup-ul (cu opțiunea Dependencies bifată) "
+                        "sau rulează setup_deps.ps1 din folderul aplicației."
+                    )
+
                 self.root.after(0, lambda: p_status.configure(text="Rulare PyInstaller (împachetare într-un singur fișier .exe cu iconiță)..."))
-                python_bin = sys.executable
-                if getattr(sys, "frozen", False):
-                    python_bin = shutil.which("python") or shutil.which("py") or "python"
 
                 # Folderul de destinație: dacă BASE_DIR este dist, punem direct acolo, altfel în subfolderul dist
                 if os.path.basename(BASE_DIR).lower() == "dist":
@@ -1534,7 +1540,15 @@ class LauncherBuilderApp:
                     runner_path
                 ])
 
-                proc = subprocess.run(cmd, cwd=BASE_DIR, capture_output=True, text=True)
+                clean_env = self.get_clean_python_env()
+                proc = subprocess.run(
+                    cmd,
+                    cwd=BASE_DIR,
+                    env=clean_env,
+                    capture_output=True,
+                    text=True,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                )
 
                 if proc.returncode == 0:
                     out_exe = os.path.join(dist_dir, f"{exe_name}.exe")
@@ -1547,6 +1561,113 @@ class LauncherBuilderApp:
                 self.root.after(0, lambda msg=err_text: self.on_build_error(prog_win, msg))
 
         threading.Thread(target=build_thread, daemon=True).start()
+
+    def get_clean_python_env(self):
+        """Returnează un mediu curat pentru procesele copil Python/PyInstaller, fără variabilele _MEIPASS ale builder-ului."""
+        env = os.environ.copy()
+        for key in (
+            "TCL_LIBRARY",
+            "TK_LIBRARY",
+            "TIX_LIBRARY",
+            "_MEIPASS",
+            "_MEIPASS2",
+            "PYTHONHOME",
+            "PYTHONPATH",
+            "PYINSTALLER_RESET_ENVIRONMENT",
+        ):
+            env.pop(key, None)
+        return env
+
+    def find_python_for_build(self):
+        """Găsește un executabil Python valid care are Tkinter și PyInstaller instalate."""
+        if not getattr(sys, "frozen", False):
+            return sys.executable
+
+        no_win = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        clean_env = self.get_clean_python_env()
+        candidates = []
+
+        # 1. Calea salvată de installer (setup_deps.ps1 -> python_runtime.txt)
+        runtime_file = os.path.join(BASE_DIR, "python_runtime.txt")
+        if os.path.exists(runtime_file):
+            try:
+                with open(runtime_file, "r", encoding="utf-8-sig") as f:
+                    saved = f.read().strip()
+                if saved:
+                    candidates.append(saved)
+            except Exception:
+                pass
+
+        # 2. Locații standard Python pe Windows (per-user și sistem)
+        search_roots = [
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Python"),
+            r"C:\Program Files",
+            r"C:\Python313",
+            r"C:\Python312",
+            r"C:\Python311",
+            r"C:\Python310",
+        ]
+        for root_dir in search_roots:
+            if not root_dir or not os.path.exists(root_dir):
+                continue
+            direct_exe = os.path.join(root_dir, "python.exe")
+            if os.path.exists(direct_exe):
+                candidates.append(direct_exe)
+            else:
+                try:
+                    entries = sorted(os.listdir(root_dir), reverse=True)
+                    for entry in entries:
+                        if entry.lower().startswith("python3"):
+                            exe = os.path.join(root_dir, entry, "python.exe")
+                            if os.path.exists(exe):
+                                candidates.append(exe)
+                except Exception:
+                    pass
+
+        # 3. Python din PATH (py -3 și python)
+        py_launcher = shutil.which("py")
+        if py_launcher:
+            try:
+                r = subprocess.run(
+                    [py_launcher, "-3", "-c", "import sys; print(sys.executable)"],
+                    env=clean_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    creationflags=no_win
+                )
+                if r.returncode == 0 and r.stdout.strip():
+                    candidates.append(r.stdout.strip())
+            except Exception:
+                pass
+
+        path_python = shutil.which("python")
+        if path_python:
+            candidates.append(path_python)
+
+        seen = set()
+        for cand in candidates:
+            if not cand or not os.path.exists(cand):
+                continue
+            norm = os.path.normcase(os.path.abspath(cand))
+            if norm in seen:
+                continue
+            seen.add(norm)
+            try:
+                check = subprocess.run(
+                    [cand, "-c", "import tkinter, PyInstaller"],
+                    env=clean_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    creationflags=no_win
+                )
+                if check.returncode == 0:
+                    return cand
+            except Exception:
+                continue
+
+        return None
 
     def on_build_success(self, prog_win, out_exe):
         try:
